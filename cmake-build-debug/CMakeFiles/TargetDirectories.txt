@@ -1,0 +1,10 @@
+/home/mikolaj/CLionProjects/biblioteka_numeryczna/cmake-build-debug/CMakeFiles/biblioteka_numeryczna.dir
+/home/mikolaj/CLionProjects/biblioteka_numeryczna/cmake-build-debug/CMakeFiles/edit_cache.dir
+/home/mikolaj/CLionProjects/biblioteka_numeryczna/cmake-build-debug/CMakeFiles/rebuild_cache.dir
+/home/mikolaj/CLionProjects/biblioteka_numeryczna/cmake-build-debug/examples/CMakeFiles/example1.dir
+/home/mikolaj/CLionProjects/biblioteka_numeryczna/cmake-build-debug/examples/CMakeFiles/example2.dir
+/home/mikolaj/CLionProjects/biblioteka_numeryczna/cmake-build-debug/examples/CMakeFiles/edit_cache.dir
+/home/mikolaj/CLionProjects/biblioteka_numeryczna/cmake-build-debug/examples/CMakeFiles/rebuild_cache.dir
+/home/mikolaj/CLionProjects/biblioteka_numeryczna/cmake-build-debug/tests/CMakeFiles/test_lib.dir
+/home/mikolaj/CLionProjects/biblioteka_numeryczna/cmake-build-debug/tests/CMakeFiles/edit_cache.dir
+/home/mikolaj/CLionProjects/biblioteka_numeryczna/cmake-build-debug/tests/CMakeFiles/rebuild_cache.dir
