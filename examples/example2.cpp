@@ -1,4 +1,5 @@
 #include "library.h"
+#include <cstdlib>
 #include <iostream>
 
 
@@ -12,6 +13,10 @@ double long accurateFun(double t) {
 }
 
 int main() {
+#ifdef _WIN32
+    system("chcp 65001 > nul"); // polskie znaki w konsoli Windowsa
+#endif
+
     std::cout<<"Przykład 2"<<std::endl;
     hello();
     double T0 = 2367.0;

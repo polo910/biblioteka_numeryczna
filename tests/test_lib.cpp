@@ -1,4 +1,5 @@
 #include "library.h"
+#include <cstdlib>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -1011,6 +1012,10 @@ void testAproksymacjaFunkcji() {
 }
 
 int main() {
+#ifdef _WIN32
+    system("chcp 65001 > nul"); // polskie znaki w konsoli Windowsa
+#endif
+
     std::cout << "=== URUCHAMIANIE TESTÓW BIBLIOTEKI ===" << std::endl;
 
     testAddNode();

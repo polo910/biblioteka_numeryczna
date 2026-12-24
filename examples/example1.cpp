@@ -1,4 +1,5 @@
 #include "library.h"
+#include <cstdlib>
 #include <iostream>
 
 // dokładna wartość całki z funkcji fun1 na przedziale [1, 4.764798248]
@@ -11,6 +12,10 @@ double fun1(double x) {
 }
 
 int main() {
+#ifdef _WIN32
+    system("chcp 65001 > nul"); // polskie znaki w konsoli Windowsa
+#endif
+
     cout<<"Przykład 1 - kwadratura Gaussa"<<endl;
     hello();
 
