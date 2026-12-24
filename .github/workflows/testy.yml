@@ -1,0 +1,44 @@
+name: Testy
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testy:
+    name: ${{ matrix.nazwa }}
+    runs-on: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nazwa: Linux (GCC)
+            system: ubuntu-latest
+            opcje: ""
+          - nazwa: Windows (Visual Studio)
+            system: windows-latest
+            opcje: ""
+          - nazwa: Windows (MinGW)
+            system: windows-latest
+            opcje: -G "MinGW Makefiles" -DCMAKE_CXX_COMPILER=g++
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Konfiguracja
+        run: cmake -B build ${{ matrix.opcje }}
+
+      - name: Budowanie
+        run: cmake --build build --config Debug
+
+      - name: Testy
+        run: ctest --test-dir build -C Debug --output-on-failure
+
+      - name: Przykłady
+        shell: bash
+        run: |
+          for p in example1 example2; do
+            plik=$(find build/examples -type f \( -name $p -o -name $p.exe \) | head -1)
+            echo "== $plik"
+            "$plik"
+          done
