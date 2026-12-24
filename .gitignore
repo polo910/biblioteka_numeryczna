@@ -1,0 +1,8 @@
+# katalogi z buildem
+build/
+cmake-build-*/
+
+# pliki IDE
+.idea/
+.vscode/
+.vs/
