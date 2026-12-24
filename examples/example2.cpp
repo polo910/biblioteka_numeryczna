@@ -20,8 +20,6 @@ int main() {
     double cooling_time = 2367.0; //seconds
     double starting_time = 0.0;
     int n = 10000;
-    std::vector<double> x(n);
-    std::vector<double> y(n);
 
     std::cout<<"\n1. Metoda Heuna"<<std::endl;
     metodaHeuna(n, starting_time, cooling_time, T0, a, b, fun, accurateFun);

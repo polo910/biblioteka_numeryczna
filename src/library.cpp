@@ -5,6 +5,10 @@
 #include <iostream>
 #include <vector>
 #include <fstream>
+#include <string>
+
+// zabezpieczenie przed nieskończoną pętlą w metodach iteracyjnych
+#define MAX_ITER 1000
 
 using namespace std;
 
@@ -55,7 +59,8 @@ int length(Node* list) {
 }
 
 float valueOfInterpol(Node* x, int interval, float usrPoint, float* tabOfX, float* tabOfY) {
-    int n = length(x)/interval+1;
+    //liczba węzłów głównych (co interval-ty element listy)
+    int n = (length(x)-1)/interval+1;
 
     float* smallLs = new float[n];
 
@@ -84,7 +89,7 @@ void fillListsFromFile(fstream& inputFile, Node*& x, Node*& y) {
     //inputFile >> temp;
     //inputFile >> temp;
 
-    while (temp!="f(xi):") {
+    while (inputFile && temp!="f(xi):") {
         float value = stof(temp);
         addNode(x, value);
         inputFile>>temp;
@@ -166,10 +171,10 @@ vector<vector<float>> countInterpolValues(Node* x, Node* y, float* tabOfX, float
 
 void fillListsFromFile2(fstream& inputFile, Node*& x, Node*& y) {
     string temp;
-    while (temp!="xi:") inputFile >> temp;
+    while (inputFile && temp!="xi:") inputFile >> temp;
     inputFile >> temp;
 
-    while (temp!="f(xi):") {
+    while (inputFile && temp!="f(xi):") {
         addNode(x, stod(temp));
         inputFile >> temp;
     }
@@ -261,11 +266,12 @@ void display(vector<vector<double>> a) {
 }
 
 int findMaxInCol(vector<vector<double>> a, int i, int j,int n) {
-    double max = a[i][j];
+    //szukamy największej wartości bezwzględnej
+    double max = fabs(a[i][j]);
     int maxIndex = i;
     for (int k = i; k < n; k++) {
-        if (a[k][j] > max) {
-            max = a[k][j];
+        if (fabs(a[k][j]) > max) {
+            max = fabs(a[k][j]);
             maxIndex = k;
         }
     }
@@ -285,211 +291,154 @@ void multiplyRow (vector<vector<double>> &a, int i, int x, double multiplier) {
     //i - row, x - col
     for (int j = x; j < a[i].size(); j++) {
         a[i][j] += a[x][j] * multiplier;
-        if (a[i][j] < 0.0001 && a[i][j] > 0 || a[i][j] > -0.0001 && a[i][j] < 0) a[i][j] = 0;
     }
 }
 
-vector<double> gaussElimination(int n, vector<vector<double>> a, vector<double> b) {
-    vector<vector<double>> aOriginal(n,vector<double>(n));
+//najmniejsza wartość, którą traktujemy jeszcze jako różną od zera (zależna od wielkości liczb w macierzy)
+double zeroLimit(vector<vector<double>> a, int n) {
+    double max = 0;
     for (int i = 0; i < n; i++) {
-        for (int j = 0; j < n; j++) aOriginal[i][j] = a[i][j];
-    }
-    //gauss
-    for (int i = 0; i < n+1; i++) {
         for (int j = 0; j < n; j++) {
-            if (i==j && a[j][i] == 0) {
-                int row = findMaxInCol(a,j,i,n);
-                swapRows(a,j,row);
-            }
+            if (fabs(a[i][j]) > max) max = fabs(a[i][j]);
         }
+    }
+    return max * 1e-14;
+}
+
+vector<double> gaussElimination(int n, vector<vector<double>> a, vector<double> b) {
+    //jeśli podano samą macierz n x n, to dopisujemy kolumnę wyrazów wolnych
+    for (int i = 0; i < n; i++) {
+        if (a[i].size() == n) a[i].push_back(b[i]);
     }
 
-    bool flag = true;
-
-    for (int i = 0; i < n+1; i++) {
-        double controlSum = 0;
-        for (int j = 0; j < n; j++) {
-            if (j>i) {
-                double multiplier = -1*(a[j][i]/a[i][i]);
-                multiplyRow(a,j,i,multiplier);
-                display(a);
-            }
-            if (i<n) controlSum += a[i][j];
-        }
-        if (i<n && controlSum == 0) {
-            cout<<"Układ nieoznaczony, nieskończenie wiele rozwiązań!"<<endl;
-            i = n+1;
-            flag = false;
-        }
-    }
+    vector<vector<double>> aOriginal = a;
     vector<double> result(n);
-    if (flag) {
+    double limit = zeroLimit(a, n);
 
+    //gauss
+    for (int i = 0; i < n; i++) {
+        //wybór elementu głównego w kolumnie i
+        int row = findMaxInCol(a,i,i,n);
+        swapRows(a,i,row);
 
-        for (int i = n-1; i >= 0; i--) {
-            double sum = 0;
-            for (int j = n; j >= i; j--) {
-                if (j == i) result[i] = sum/a[i][j];
-                if (j == n) sum += a[i][j];
-                else sum -= a[i][j]*result[j];
-            }
+        if (fabs(a[i][i]) <= limit) {
+            cout<<"Macierz osobliwa - układ nie ma jednoznacznego rozwiązania!"<<endl;
+            return result;
         }
 
-        for (int i = 0; i < result.size(); i++) {
-            cout<<result[i]<<"\t";
+        for (int j = i+1; j < n; j++) {
+            double multiplier = -1*(a[j][i]/a[i][i]);
+            multiplyRow(a,j,i,multiplier);
+            a[j][i] = 0;
+            display(a);
         }
-        cout<<endl<<endl;
+    }
 
-        //check values
+    //podstawianie wstecz
+    for (int i = n-1; i >= 0; i--) {
+        double sum = a[i][n];
+        for (int j = i+1; j < n; j++) sum -= a[i][j]*result[j];
+        result[i] = sum/a[i][i];
+    }
 
-        for (int i = 0; i < n; i++) {
-            double sum = 0;
-            for (int j = 0; j < n; j++) {
-                sum += aOriginal[i][j]*result[j];
-                cout<<aOriginal[i][j]<<"\t";
-            }
-            double resultOfCheck = sum-b[i];
-            if (fabs(sum-b[i]) < ACCURACY) resultOfCheck = 0;
-            cout<<"\t"<<sum<<" - "<<b[i]<<" = "<<resultOfCheck<<endl;
+    for (int i = 0; i < n; i++) {
+        cout<<result[i]<<"\t";
+    }
+    cout<<endl<<endl;
+
+    //check values
+    for (int i = 0; i < n; i++) {
+        double sum = 0;
+        for (int j = 0; j < n; j++) {
+            sum += aOriginal[i][j]*result[j];
+            cout<<aOriginal[i][j]<<"\t";
         }
+        double resultOfCheck = sum-aOriginal[i][n];
+        if (fabs(resultOfCheck) < ACCURACY) resultOfCheck = 0;
+        cout<<"\t"<<sum<<" - "<<aOriginal[i][n]<<" = "<<resultOfCheck<<endl;
     }
 
     return result;
 }
 
-
+// =============== Rozwiązywanie układów równań - metoda dekompozycji L i U ===============
 vector<double> solveLUDecomp(int n, vector<vector<double>> a, vector<double> b) {
-    for (int i = 0; i < n+1; i++) {
-        for (int j = 0; j < n; j++) {
-            if (i==j && a[j][i] == 0) {
-                int row = findMaxInCol(a,j,i,n);
-                swapRows(a,j,row);
-            }
+    vector<vector<double>> L(n, vector<double>(n));
+    vector<vector<double>> U = a;
+    vector<double> z(n);
+    vector<double> x(n);
+    double limit = zeroLimit(a, n);
+
+    //rozkład na L i U
+    for (int i = 0; i < n; i++) {
+        //wybór elementu głównego, wiersze zamieniamy wszędzie tak samo (w b też!)
+        int row = findMaxInCol(U,i,i,n);
+        if (row != i) {
+            swapRows(U,i,row);
+            swapRows(L,i,row);
+            swapRows(a,i,row);
+            double temp = b[i];
+            b[i] = b[row];
+            b[row] = temp;
+        }
+
+        if (fabs(U[i][i]) <= limit) {
+            cout<<"Macierz osobliwa - układ nie ma jednoznacznego rozwiązania!"<<endl;
+            return x;
+        }
+
+        L[i][i] = 1;
+        for (int j = i+1; j < n; j++) {
+            L[j][i] = U[j][i]/U[i][i];
+            multiplyRow(U,j,i,-1*L[j][i]);
+            U[j][i] = 0;
         }
     }
-
-
-
-        //algorytm
-        vector<vector<double>> L(n, vector<double>(n));
-        vector<vector<double>> U(n, vector<double>(n));
-        vector<double> x(n);
-
-        for (int i = 0; i < n; i++) {
-            for (int j = 0; j < n; j++) {
-                if (i == j) {
-                    L[i][j] = 1;
-                }
-                if (i < j) {
-                    L[i][j] = 0;
-                }
-                if (j < i) {
-                    U[i][j] = 0;
-                }
-            }
-        }
-
-
-        for (int i = 0; i < n; i++) {
-            for (int j = 0; j < n; j++) {
-                if (i==0) U[i][j] = a[i][j];
-                if (i>0 && j<i) {
-                    double sum = 0;
-                    for (int k = 0; k < n; k++) {
-                        if (k!=j) sum += L[i][k] * U[k][j];
-                    }
-                    L[i][j] = (a[i][j] - sum)/U[j][j];
-                }
-                if (i>0 && j>=i) {
-                    double sum = 0;
-                    for (int k = 0; k < n; k++) {
-                        if (k != i) sum += L[i][k] * U[k][j];
-                    }
-                    U[i][j] = a[i][j] - sum;
-                }
-            }
-        }
 
     cout<<"L:"<<endl;
+    display(L);
+    cout<<"U:"<<endl;
+    display(U);
+
+    //rozwiązanie L*z = b (od góry)
     for (int i = 0; i < n; i++) {
-        for (int j = 0; j < n; j++) {
-            cout<<L[i][j]<<"\t";
-        }
-        cout<<endl;
+        double sum = 0;
+        for (int j = 0; j < i; j++) sum += L[i][j]*z[j];
+        z[i] = b[i]-sum;
     }
 
-    bool flag = true;
-
-    cout<<"\nU:"<<endl;
+    cout<<"Z:"<<endl;
     for (int i = 0; i < n; i++) {
-        double controlSum = 0;
-        for (int j = 0; j < n; j++) {
-            cout<<U[i][j]<<"\t";
-            controlSum += U[i][j];
-        }
-        if (controlSum == 0) flag = false;
-        cout<<endl;
+        cout<<z[i]<<endl;
     }
 
-    if (!flag) cout<<"Układ sprzeczny"<<endl;
-    else {
-        //rozwiazanie
-        vector<double> z(n);
-        z[0] = b[0];
+    //rozwiązanie U*x = z (od dołu)
+    for (int i = n-1; i >= 0; i--) {
+        double sum = 0;
+        for (int j = i+1; j < n; j++) sum += U[i][j]*x[j];
+        x[i] = (z[i]-sum)/U[i][i];
+    }
 
-        for (int i = 1; i < L.size(); i++) {
-            for (int j = 0; j < L[i].size(); j++) {
-                double sum = 0;
-                for (int k = 0; k < n; k++) {
-                    if (k!=i) sum += L[i][k] * z[k];
-                }
-                z[i] = (b[i]-sum)/L[i][i];
-            }
-        }
+    cout<<"\nX:"<<endl;
+    for (int i = 0; i < n; i++) {
+        cout<<x[i]<<endl;
+    }
 
-        cout<<"\nZ:"<<endl;
-        for (int i = 0; i < n; i++) {
-            cout<<z[i]<<endl;
-        }
-
-        cout<<"\nX"<<endl;
-
-
-        x[0] = z[0];
-
-        for (int i = n-1; i >= 0; i--) {
-            for (int j = n-1; j >= 0; j--){
-                double sum = 0;
-                for (int k = 0; k < n; k++) {
-                    if (k!=i) sum += U[i][k] * x[k];
-                }
-                x[i] = (z[i]-sum)/U[i][i];
-            }
-        }
-
-        for (int i = 0; i < n; i++) {
-            cout<<x[i]<<endl;
-        }
-
-        cout<<endl;
-        cout<<"Sprawdzenie (wartość oczekiwana to 0):\n";
-
-        for (int i = 0; i < n; i++) {
-            double result1 = 0;
-            for (int j = 0; j < n; j++) {
-                result1 += x[j]*a[i][j];
-            }
-            double diff = result1 - b[i];
-            if (abs(diff) < ACCURACY) diff = 0;
-            cout<<i+1<<": "<<result1<<" - "<<b[i]<<" = "<<diff<<endl;
-        }
+    cout<<"\nSprawdzenie (wartość oczekiwana to 0):\n";
+    for (int i = 0; i < n; i++) {
+        double sum = 0;
+        for (int j = 0; j < n; j++) sum += a[i][j]*x[j];
+        double diff = sum - b[i];
+        if (fabs(diff) < ACCURACY) diff = 0;
+        cout<<i+1<<": "<<sum<<" - "<<b[i]<<" = "<<diff<<endl;
     }
 
     return x;
 }
+
 // =============== Całkowanie numeryczne - metodą trapezów, prostokątów i Simpsona ===============
 double horPolyValue (double x, Node* factors, int n) {
-    if (n == 0) return 0;
+    if (n == 0 || factors == nullptr) return 0;
 
     Node* temp = factors;
     n--;
@@ -503,45 +452,37 @@ double obliczBlad(double refValue, double x) {
     return abs(refValue-x);
 }
 
-vector<double>  metodaTrapezów(Node* factors, double a, double b, int N, int k) {
-
+vector<double> metodaTrapezów(Node* factors, double a, double b, int N, int k) {
     vector<double> trapRes;
 
     double sum = 0;
-    double interval = 4.0/k;
+    double h = (b-a)/k;
 
-
-    for (double i = a; i <= b-interval; i+=interval) {
-        double iloczyn = 0;
-        double h = interval;
-        double podstawy = horPolyValue(i,factors,N+1) + horPolyValue(i+interval,factors,N+1);
-        iloczyn = h*podstawy;
-        sum += iloczyn;
+    for (int i = 0; i < k; i++) {
+        double x = a + i*h;
+        double podstawy = horPolyValue(x,factors,N+1) + horPolyValue(x+h,factors,N+1);
+        sum += h*podstawy;
     }
     sum /= 2;
 
     trapRes.push_back(sum);
 
-    cout<<", trap = "<<sum<<", błąd = "<<obliczBlad(sum)<<" | ";
+    cout<<"trap = "<<sum<<endl;
     return trapRes;
-
 }
 
 vector<double> metodaProstokątów(Node* factors, double a, double b, int N, int k) {
     vector<double> prostRes;
-    //metoda prostokątów
+    //metoda prostokątów (wysokość brana z lewego końca)
     double sumP = 0;
+    double h = (b-a)/k;
 
-    double intervalP = 4.0/k;
-
-    for (double i = a; i <= b-intervalP; i+=intervalP) {
-        double iloczyn = 0;
-        iloczyn = intervalP * horPolyValue(i,factors,N+1);
-        sumP += iloczyn;
+    for (int i = 0; i < k; i++) {
+        sumP += h * horPolyValue(a + i*h,factors,N+1);
     }
     prostRes.push_back(sumP);
 
-    cout<<", prost = "<<sumP<<", błąd = "<<obliczBlad(sumP)<<" | ";
+    cout<<"prost = "<<sumP<<endl;
     return prostRes;
 }
 
@@ -574,7 +515,7 @@ vector<double> metodaSimpsona(Node* factors, double a, double b, int N, int k) {
     sumS = sumS*h/3;
 
     simpRes.push_back(sumS);
-    cout<<" Simps = "<<sumS<<", błąd = "<<obliczBlad(sumS)<<endl;
+    cout<<"simps = "<<sumS<<endl;
     return simpRes;
 }
 
@@ -586,8 +527,8 @@ double kwadraturaGaussa2(int k, double a1, double b1, double (*fun)(double)){
     double BigSum1 = 0;
     for (int j = 1; j <= k; j++) {
         double sum1 = 0;
-        double bPartial = a1 + j*abs(a1-b1)/k;
-        double aPartial = a1 + (j-1)*abs(a1-b1)/k;
+        double bPartial = a1 + j*(b1-a1)/k;
+        double aPartial = a1 + (j-1)*(b1-a1)/k;
         for (int i = 0; i < 2; i++) {
             sum1 += W2[i] * fun((bPartial-aPartial)*X2[i]/2 + (aPartial+bPartial)/2);
         }
@@ -603,8 +544,8 @@ double kwadraturaGaussa3(int k, double a1, double b1, double (*fun)(double)) {
     double BigSum2 = 0;
     for (int j = 1; j <= k; j++) {
         double sum2 = 0;
-        double bPartial = a1 + j*abs(a1-b1)/k;
-        double aPartial = a1 + (j-1)*abs(a1-b1)/k;
+        double bPartial = a1 + j*(b1-a1)/k;
+        double aPartial = a1 + (j-1)*(b1-a1)/k;
         for (int i = 0; i < 3; i++) {
             sum2 += W3[i] * fun((bPartial-aPartial)*X3[i]/2 + (aPartial+bPartial)/2);
         }
@@ -620,8 +561,8 @@ double kwadraturaGaussa4(int k, double a1, double b1, double (*fun)(double)) {
     double BigSum3 = 0;
     for (int j = 1; j <= k; j++) {
         double sum3 = 0;
-        double bPartial = a1 + j*abs(a1-b1)/k;
-        double aPartial = a1 + (j-1)*abs(a1-b1)/k;
+        double bPartial = a1 + j*(b1-a1)/k;
+        double aPartial = a1 + (j-1)*(b1-a1)/k;
         for (int i = 0; i < 4; i++) {
             sum3 += W4[i] * fun((bPartial-aPartial)*X4[i]/2 + (aPartial+bPartial)/2);
         }
@@ -708,129 +649,16 @@ void createSystemOfEquations(vector<vector<double>> &A, vector<double> &B, int n
 }
 
 vector<double> aproksymacja(int n, vector<vector<double>> A, vector<double> B) {
-       //algorytm
-        vector<vector<double>> L(n, vector<double>(n));
-        vector<vector<double>> U(n, vector<double>(n));
-        vector<double> x(n);
-
-        for (int i = 0; i < n; i++) {
-            for (int j = 0; j < n; j++) {
-                if (i == j) {
-                    L[i][j] = 1;
-                }
-                if (i < j) {
-                    L[i][j] = 0;
-                }
-                if (j < i) {
-                    U[i][j] = 0;
-                }
-            }
-        }
-
-
-        for (int i = 0; i < n; i++) {
-            for (int j = 0; j < n; j++) {
-                if (i==0) U[i][j] = A[i][j];
-                if (i>0 && j<i) {
-                    double sum = 0;
-                    for (int k = 0; k < n; k++) {
-                        if (k!=j) sum += L[i][k] * U[k][j];
-                    }
-                    L[i][j] = (A[i][j] - sum)/U[j][j];
-                }
-                if (i>0 && j>=i) {
-                    double sum = 0;
-                    for (int k = 0; k < n; k++) {
-                        if (k != i) sum += L[i][k] * U[k][j];
-                    }
-                    U[i][j] = A[i][j] - sum;
-                }
-            }
-        }
-
-    cout<<"L:"<<endl;
-    for (int i = 0; i < n; i++) {
-        for (int j = 0; j < n; j++) {
-            cout<<L[i][j]<<"\t";
-        }
-        cout<<endl;
-    }
-
-    bool flag = true;
-
-    cout<<"\nU:"<<endl;
-    for (int i = 0; i < n; i++) {
-        double controlSum = 0;
-        for (int j = 0; j < n; j++) {
-            cout<<U[i][j]<<"\t";
-            controlSum += U[i][j];
-        }
-        if (controlSum == 0) flag = false;
-        cout<<endl;
-    }
-
-    if (!flag) cout<<"Układ sprzeczny"<<endl;
-    else {
-        //rozwiazanie
-        vector<double> z(n);
-        z[0] = B[0];
-
-        for (int i = 1; i < L.size(); i++) {
-            for (int j = 0; j < L[i].size(); j++) {
-                double sum = 0;
-                for (int k = 0; k < n; k++) {
-                    if (k!=i) sum += L[i][k] * z[k];
-                }
-                z[i] = (B[i]-sum)/L[i][i];
-            }
-        }
-
-        cout<<"\nZ:"<<endl;
-        for (int i = 0; i < n; i++) {
-            cout<<z[i]<<endl;
-        }
-
-        cout<<"\nX"<<endl;
-
-
-        x[0] = z[0];
-
-        for (int i = n-1; i >= 0; i--) {
-            for (int j = n-1; j >= 0; j--){
-                double sum = 0;
-                for (int k = 0; k < n; k++) {
-                    if (k!=i) sum += U[i][k] * x[k];
-                }
-                x[i] = (z[i]-sum)/U[i][i];
-            }
-        }
-
-        for (int i = 0; i < n; i++) {
-            cout<<x[i]<<endl;
-        }
-
-        cout<<endl;
-        cout<<"Sprawdzenie (wartość oczekiwana to 0):\n";
-
-        for (int i = 0; i < n; i++) {
-            double result1 = 0;
-            for (int j = 0; j < n; j++) {
-                result1 += x[j]*A[i][j];
-            }
-            double diff = result1 - B[i];
-            if (abs(diff) < ACCURACY) diff = 0;
-            cout<<i+1<<": "<<result1<<" - "<<B[i]<<" = "<<diff<<endl;
-        }
-    }
-    return x;
+    //współczynniki wielomianu to rozwiązanie układu równań A*x = B
+    return solveLUDecomp(n, A, B);
 }
 
 // =============== Rozwiązywanie równań różniczkowych - Metoda Eulera ===============
 std::vector<std::vector<double>> EulerDiffSolver(double cooling_time, double starting_time, int n, double T0, double a, double b, double (*fun)(double, double, double), double long (*accurateFun)(double)) {
     double h = (cooling_time - starting_time)/n;
 
-    std::vector<double> x(n);//x - time t [s]
-    std::vector<double> y(n);//y - temperature T [K]
+    std::vector<double> x(n+1);//x - time t [s]
+    std::vector<double> y(n+1);//y - temperature T [K]
 
     double long errors = 0;
 
@@ -855,8 +683,8 @@ std::vector<std::vector<double>> EulerDiffSolver(double cooling_time, double sta
 std::vector<std::vector<double>> metodaHeuna(int n, double starting_time, double cooling_time, double T0, double a, double b, double (*fun)(double, double, double), double long (*accurateFun)(double)) {
     double h = (cooling_time - starting_time)/n;
     double errors = 0;
-    std::vector<double> x(n);
-    std::vector<double> y(n);
+    std::vector<double> x(n+1);
+    std::vector<double> y(n+1);
     x[0] = starting_time;
     y[0] = T0;
     //metoda Heuna
@@ -877,8 +705,8 @@ std::vector<std::vector<double>> metodaHeuna(int n, double starting_time, double
 std::vector<std::vector<double>> metodaPunktuSrodkowego(int n, double starting_time, double cooling_time, double T0, double a, double b, double (*fun)(double, double, double), double long (*accurateFun)(double)) {
     double h = (cooling_time - starting_time)/n;
     double errors = 0;
-    std::vector<double> x(n);
-    std::vector<double> y(n);
+    std::vector<double> x(n+1);
+    std::vector<double> y(n+1);
     x[0] = starting_time;
     y[0] = T0;
     //metoda punktu środkowego
@@ -898,8 +726,8 @@ std::vector<std::vector<double>> metodaPunktuSrodkowego(int n, double starting_t
 std::vector<std::vector<double>> metodaRungegoKutty(int n, double starting_time, double cooling_time, double T0, double a, double b, double (*fun)(double, double, double), double long (*accurateFun)(double)) {
     double h = (cooling_time - starting_time)/n;
     double errors = 0;
-    std::vector<double> x(n);
-    std::vector<double> y(n);
+    std::vector<double> x(n+1);
+    std::vector<double> y(n+1);
     x[0] = starting_time;
     y[0] = T0;
     //metoda Rungego-Kutty czwartego rzędu
@@ -925,35 +753,38 @@ std::vector<std::vector<double>> metodaRungegoKutty(int n, double starting_time,
     return results;
 }
 
-// =============== Rozwiązywanie równań różniczkowych nieliniowych metodami Bisekcji, Newtona (analitycznie i numerycznie) oraz Siecznych ===============
+// =============== Rozwiązywanie równań nieliniowych metodami Bisekcji, Newtona (analitycznie i numerycznie) oraz Siecznych ===============
 std::vector<double> MetodaBisekcji(double aBis, double bBis, double(*fun)(double)) {
     std::vector<double> result;
-    double yB=aBis+0.01;
-    double rightEnd = yB;
-    while (yB <= bBis) {
+    double step = 0.001;
+    double left = aBis;
 
-        if (fun(aBis) == 0) {
-            result.push_back(aBis);
-            aBis = yB;
-            yB = yB + 0.001;
+    if (fun(left) == 0) result.push_back(left);
+
+    //idziemy po przedziale małymi krokami i szukamy zmiany znaku
+    while (left < bBis) {
+        double right = left + step;
+        if (right > bBis) right = bBis;
+
+        if (fun(right) == 0) {
+            result.push_back(right);
         }
-        rightEnd = yB;
-        if (fun(aBis) * fun(yB) < 0) {
-            double s = (aBis + yB)/2;
-            while (abs(fun(s)) > ACCURACY) {
-                s = (aBis + yB)/2;
+        else if (fun(left) * fun(right) < 0) {
+            double l = left;
+            double r = right;
+            double s = (l + r)/2;
+            for (int i = 0; i < MAX_ITER && fabs(fun(s)) > ACCURACY; i++) {
+                if (fun(s) * fun(l) < 0) r = s;
+                else l = s;
+                s = (l + r)/2;
                 std::cout<<s<<std::endl;
-                if (fun(s) * fun(aBis) < 0) yB = s;
-                else if (fun(s) * fun(yB) < 0) aBis = s;
             }
             std::cout<<std::endl;
-            result.push_back(s);
-            aBis = rightEnd;
-        }else {
-            yB = rightEnd + 0.001;
-        }
 
-            
+            //przy pierwiastku wartość funkcji maleje, przy asymptocie (np. 1/x) rośnie
+            if (fabs(fun(s)) < fabs(fun(left)) || fabs(fun(s)) < fabs(fun(right))) result.push_back(s);
+        }
+        left = right;
     }
     return result;
 }
@@ -968,12 +799,13 @@ std::vector<double> NewtonAnalitycal(std::vector<double> potSol, double (*fun)(d
         x = xNewt[0] - fun(xNewt[0])/derivative(xNewt[0]);
 
         int j=0;
-        while (abs(x-xNewt[j]) >= ACCURACY) {
+        while (abs(x-xNewt[j]) >= ACCURACY && j < MAX_ITER) {
             xNewt.push_back(x);
             j++;
             x = xNewt[j] - fun(xNewt[j])/derivative(xNewt[j]);
         }
-        resultNewt.push_back(x);
+        if (j < MAX_ITER && isfinite(x)) resultNewt.push_back(x);
+        else std::cout<<"Brak zbieżności dla punktu startowego "<<potSol[i]<<std::endl;
         for (int i = 0; i < xNewt.size(); i++) {
             std::cout << xNewt[i] << std::endl;
         }
@@ -997,12 +829,13 @@ std::vector<double> NewtonNumerical(std::vector<double> potSol, double (*fun)(do
         x = xNumNewt[0] - fun(xNumNewt[0])/numerical_derivative(fun,xNumNewt[0],1e-8);
 
         int j=0;
-        while (abs(x-xNumNewt[j]) >= ACCURACY) {
+        while (abs(x-xNumNewt[j]) >= ACCURACY && j < MAX_ITER) {
             xNumNewt.push_back(x);
             j++;
             x = xNumNewt[j] - fun(xNumNewt[j])/numerical_derivative(fun, xNumNewt[j],1e-8);
         }
-        resultNumNewt.push_back(x);
+        if (j < MAX_ITER && isfinite(x)) resultNumNewt.push_back(x);
+        else std::cout<<"Brak zbieżności dla punktu startowego "<<potSol[i]<<std::endl;
         for (int i = 0; i < xNumNewt.size(); i++) {
             std::cout << xNumNewt[i] << std::endl;
         }
@@ -1027,12 +860,13 @@ std::vector<double> metodaSiecznych(std::vector<double> potSol, double(*fun)(dou
         x = xSiecz[1] - fun(xSiecz[1])*(xSiecz[1] - xSiecz[0])/(fun(xSiecz[1]) - fun(xSiecz[0]));
 
         int j=1;
-        while (abs(x-xSiecz[j]) >= ACCURACY) {
+        while (abs(x-xSiecz[j]) >= ACCURACY && j < MAX_ITER) {
             xSiecz.push_back(x);
             j++;
             x = xSiecz[j] - fun(xSiecz[j])*(xSiecz[j] - xSiecz[j-1])/(fun(xSiecz[j]) - fun(xSiecz[j-1]));
         }
-        resultSiecz.push_back(x);
+        if (j < MAX_ITER && isfinite(x)) resultSiecz.push_back(x);
+        else std::cout<<"Brak zbieżności dla punktu startowego "<<potSol[i]<<std::endl;
         for (int i = 0; i < xSiecz.size(); i++) {
             std::cout << xSiecz[i] << std::endl;
         }
