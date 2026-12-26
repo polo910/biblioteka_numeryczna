@@ -1,4 +1,5 @@
 #include "library.h"
+#include <cstdlib>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -29,6 +30,10 @@ public:
         } else {
             std::cout << "Nie wszystkie testy przeszły pomyślnie. ✗" << std::endl;
         }
+    }
+
+    bool allPassed() {
+        return passedTests == totalTests;
     }
 };
 
@@ -440,7 +445,7 @@ void testMetodaTrapezow() {
     addNode(factors1, 1.0f); // a1 = 1 (funkcja f(x) = x)
     vector<double> result1 = metodaTrapezów(factors1, 0.0, 2.0, 1, 4);
     testRunner.runTest("metodaTrapezów - funkcja liniowa",
-                      result1.size() == 1 && result1[0] > 0);
+                      result1.size() == 1 && abs(result1[0] - 2.0) < 0.001); // całka z x od 0 do 2 = 2
 
     // Test 2 - sprawdzenie czy zwraca wektor z jednym elementem
     Node* factors2 = nullptr;
@@ -462,7 +467,7 @@ void testMetodaProstokatow() {
     addNode(factors1, 2.0f); // funkcja f(x) = 2
     vector<double> result1 = metodaProstokątów(factors1, 0.0, 1.0, 0, 4);
     testRunner.runTest("metodaProstokątów - funkcja stała",
-                      result1.size() == 1 && abs(result1[0] - 2.0) < 0.5); // całka z 2 od 0 do 1 = 2
+                      result1.size() == 1 && abs(result1[0] - 2.0) < 0.001); // całka z 2 od 0 do 1 = 2
 
     // Test 2 - sprawdzenie zwracanego typu
     Node* factors2 = nullptr;
@@ -494,7 +499,7 @@ void testMetodaSimpsona() {
     addNode(factors2, 1.0f); // a2 = 1, f(x) = x^2
     vector<double> result2 = metodaSimpsona(factors2, 0.0, 1.0, 2, 1);
     testRunner.runTest("metodaSimpsona - funkcja kwadratowa",
-                      result2.size() == 1 && result2[0] > 0);
+                      result2.size() == 1 && abs(result2[0] - 1.0/3.0) < 0.001);
 
     // Cleanup
     while (factors1 != nullptr) { Node* temp = factors1; factors1 = factors1->next; delete temp; }
@@ -726,19 +731,19 @@ void testEulerDiffSolver() {
     // Test 1 - podstawowe rozwiązanie równania chłodzenia
     auto result1 = EulerDiffSolver(10.0, 0.0, 100, 100.0, 0.1, 20.0, test_diff_function, test_accurate_cooling);
     testRunner.runTest("EulerDiffSolver - równanie chłodzenia",
-                      result1.size() == 2 && result1[0].size() == 100 && result1[1].size() == 100);
+                      result1.size() == 2 && result1[0].size() == 101 && result1[1].size() == 101);
 
     // Test 2 - sprawdzenie monotoniczności dla chłodzenia
     auto result2 = EulerDiffSolver(5.0, 0.0, 50, 100.0, 0.1, 20.0, test_diff_function, test_accurate_cooling);
     bool monotonic = true;
-    for(int i = 1; i < 50; i++) {
+    for(int i = 1; i <= 50; i++) {
         if(result2[1][i] > result2[1][i-1]) { // temperatura powinna maleć
             monotonic = false;
             break;
         }
     }
     testRunner.runTest("EulerDiffSolver - monotoniczność chłodzenia",
-                      monotonic && result2[1][49] > 20.0); // końcowa temp > temp otoczenia
+                      monotonic && result2[1][50] > 20.0); // końcowa temp > temp otoczenia
 }
 
 void testMetodaHeuna() {
@@ -747,12 +752,12 @@ void testMetodaHeuna() {
     // Test 1 - podstawowy test z bezpieczną liczbą kroków
     auto result1 = metodaHeuna(50, 0.0, 5.0, 100.0, 0.1, 20.0, test_diff_function, test_accurate_cooling);
     testRunner.runTest("metodaHeuna - podstawowy test",
-                      result1.size() == 2 && result1[0].size() == 50 && result1[1].size() == 50);
+                      result1.size() == 2 && result1[0].size() == 51 && result1[1].size() == 51);
 
     // Test 2 - mały przedział czasowy
     auto result2 = metodaHeuna(10, 0.0, 1.0, 50.0, 0.05, 25.0, test_diff_function, test_accurate_cooling);
     testRunner.runTest("metodaHeuna - mały przedział czasowy",
-                      result2.size() == 2 && result2[0].size() == 10 && result2[1].size() == 10);
+                      result2.size() == 2 && result2[0].size() == 11 && result2[1].size() == 11);
 }
 
 void testMetodaPunktuSrodkowego() {
@@ -761,11 +766,11 @@ void testMetodaPunktuSrodkowego() {
     // Test 1 - podstawowy test z równaniem chłodzenia
     auto result1 = metodaPunktuSrodkowego(50, 0.0, 5.0, 80.0, 0.2, 25.0, test_diff_function, test_accurate_cooling);
     testRunner.runTest("metodaPunktuSrodkowego - równanie chłodzenia",
-                      result1.size() == 2 && result1[0].size() == 50 && result1[1].size() == 50);
+                      result1.size() == 2 && result1[0].size() == 51 && result1[1].size() == 51);
 
     // Test 2 - sprawdzenie czy temperatura dąży do temperatury otoczenia
     auto result2 = metodaPunktuSrodkowego(200, 0.0, 20.0, 100.0, 0.2, 20.0, test_diff_function, test_accurate_cooling);
-    double final_temp = result2[1][199];
+    double final_temp = result2[1][200];
     testRunner.runTest("metodaPunktuSrodkowego - zbieżność do temp. otoczenia",
                       abs(final_temp - 20.0) < 5.0); // powinna być bliska
 }
@@ -776,11 +781,11 @@ void testEulerDiffSolverBledne() {
     // Test 1 - bardzo mała liczba kroków
     auto result1 = EulerDiffSolver(10.0, 0.0, 1, 100.0, 0.1, 20.0, test_diff_function, test_accurate_cooling);
     testRunner.runTest("EulerDiffSolver - mała liczba kroków",
-                      result1.size() == 2 && result1[0].size() == 1 && result1[1].size() == 1);
+                      result1.size() == 2 && result1[0].size() == 2 && result1[1].size() == 2);
 
     // Test 2 - ujemny czas początkowy i końcowy
     auto result2 = EulerDiffSolver(-5.0, -10.0, 50, 50.0, 0.1, 10.0, test_diff_function, test_accurate_cooling);
-    bool negative_time_handled = result2.size() == 2 && result2[0].size() == 50;
+    bool negative_time_handled = result2.size() == 2 && result2[0].size() == 51;
     testRunner.runTest("EulerDiffSolver - ujemne czasy",
                       negative_time_handled);
 }
@@ -791,7 +796,7 @@ void testMetodaHeunaBledne() {
     // Test 1 - mała liczba kroków
     auto result1 = metodaHeuna(2, 0.0, 1.0, 10.0, 0.1, 5.0, test_diff_function, test_accurate_cooling);
     testRunner.runTest("metodaHeuna - mała liczba kroków",
-                      result1.size() == 2 && result1[0].size() == 2 && result1[1].size() == 2);
+                      result1.size() == 2 && result1[0].size() == 3 && result1[1].size() == 3);
 
     // Test 2 - sprawdzenie stabilności z większym krokiem
     auto result2 = metodaHeuna(5, 0.0, 10.0, 100.0, 0.01, 20.0, test_diff_function, test_accurate_cooling);
@@ -808,7 +813,7 @@ void testMetodaPunktuSrodkowegoBledne() {
 
     // Test 1 - odwrócony przedział czasowy (czas końcowy < czas początkowy)
     auto result1 = metodaPunktuSrodkowego(10, 5.0, 0.0, 50.0, 0.1, 20.0, test_diff_function, test_accurate_cooling);
-    bool reversed_interval = result1.size() == 2 && result1[0].size() == 10;
+    bool reversed_interval = result1.size() == 2 && result1[0].size() == 11;
     testRunner.runTest("metodaPunktuSrodkowego - odwrócony przedział",
                       reversed_interval);
 
@@ -844,14 +849,14 @@ void testMetodaRungegoKutty() {
     // Test 1 - podstawowy test z równaniem chłodzenia
     auto result1 = metodaRungegoKutty(50, 0.0, 5.0, 100.0, 0.1, 20.0, test_diff_function, test_accurate_cooling);
     testRunner.runTest("metodaRungegoKutty - równanie chłodzenia",
-                      result1.size() == 2 && result1[0].size() == 50 && result1[1].size() == 50);
+                      result1.size() == 2 && result1[0].size() == 51 && result1[1].size() == 51);
 
     // Test 2 - sprawdzenie dokładności (RK4 powinna być bardzo dokładna)
     auto result2 = metodaRungegoKutty(50, 0.0, 5.0, 100.0, 0.1, 20.0, test_diff_function, test_accurate_cooling);
-    double final_temp = result2[1][49];
+    double final_temp = result2[1][50];
     double expected_temp = test_accurate_cooling(5.0);
     testRunner.runTest("metodaRungegoKutty - wysoka dokładność",
-                      abs(final_temp - expected_temp) < 1.0); // RK4 powinna być bardzo dokładna
+                      abs(final_temp - expected_temp) < 1e-6); // RK4 powinna być bardzo dokładna
 }
 
 void testMetodaBisekcji() {
@@ -870,13 +875,14 @@ void testMetodaBisekcji() {
 }
 
 // Pomocnicze funkcje do testów
-double testFunction2(double x) { return log(1-x)+1/(x*x + 3); } // Pierwiastki: x = ±2
+double testFunction2(double x) { return log(1-x)+1/(x*x + 3); } // Pierwiastek: x ≈ 0.27
 double testDerivative(double x) {
     if (x >= 1) return NAN;
     double term1 = -1.0 / (1 - x);
     double denominator = x*x + 3;
-    double term2 = (6 * x) / (denominator * denominator);
-    return term1 + term2; }
+    double term2 = (-2 * x) / (denominator * denominator);
+    return term1 + term2;
+}
 double testNumericalDerivative(double (*func)(double), double x, double h) {
     // Sprawdź czy funkcja jest zdefiniowana w punkcie x
     if (!isfinite(func(x))) return NAN;
@@ -893,8 +899,123 @@ double testNumericalDerivative(double (*func)(double), double x, double h) {
     return (f_plus - f_minus) / (2 * h);
 }
 
+double test_pole_function(double x) {
+    return 1 / x; // zmienia znak w x = 0, ale nie ma tam pierwiastka
+}
+
+double test_cycle_function(double x) {
+    return x * x * x - 2 * x + 2; // metoda Newtona z x = 0 wpada w cykl 0, 1, 0, 1...
+}
+
+double test_cycle_derivative(double x) {
+    return 3 * x * x - 2;
+}
+
+void testNewtonISieczne() {
+    std::cout << "\n--- Testy dla metod Newtona i siecznych ---" << std::endl;
+    vector<double> start = {0.5};
+
+    vector<double> result1 = NewtonAnalitycal(start, testFunction2, testDerivative);
+    testRunner.runTest("NewtonAnalitycal - miejsce zerowe",
+                      result1.size() == 1 && abs(testFunction2(result1[0])) < ACCURACY);
+
+    vector<double> result2 = NewtonNumerical(start, testFunction2, testNumericalDerivative);
+    testRunner.runTest("NewtonNumerical - miejsce zerowe",
+                      result2.size() == 1 && abs(testFunction2(result2[0])) < ACCURACY);
+
+    vector<double> result3 = metodaSiecznych(start, testFunction2);
+    testRunner.runTest("metodaSiecznych - miejsce zerowe",
+                      result3.size() == 1 && abs(testFunction2(result3[0])) < ACCURACY);
+
+    vector<double> result4 = NewtonAnalitycal({0.0}, test_cycle_function, test_cycle_derivative);
+    testRunner.runTest("NewtonAnalitycal - brak zbieżności kończy obliczenia",
+                      result4.empty());
+}
+
+void testMetodaBisekcjiBledne() {
+    std::cout << "\n--- Testy dla MetodaBisekcji() - przypadki szczególne ---" << std::endl;
+
+    // Pierwiastki -1, 0 i 1, w tym dwa dokładnie na końcach przedziału
+    vector<double> result1 = MetodaBisekcji(-1.0, 1.0, test_cubic_function);
+    testRunner.runTest("MetodaBisekcji - trzy pierwiastki",
+                      result1.size() == 3 && abs(result1[0] + 1) < 0.001 && abs(result1[1]) < 0.001 && abs(result1[2] - 1) < 0.001);
+
+    vector<double> result2 = MetodaBisekcji(-2.0, 2.0, test_no_root_function);
+    testRunner.runTest("MetodaBisekcji - brak pierwiastków", result2.empty());
+
+    vector<double> result3 = MetodaBisekcji(-1.0, 1.5, test_pole_function);
+    testRunner.runTest("MetodaBisekcji - asymptota to nie pierwiastek", result3.empty());
+}
+
+bool sameVector(vector<double> a, vector<double> b) {
+    if (a.size() != b.size()) return false;
+    for (int i = 0; i < a.size(); i++) {
+        if (!(abs(a[i] - b[i]) < 0.0001)) return false;
+    }
+    return true;
+}
+
+void testUkladyRownanTrudne() {
+    std::cout << "\n--- Testy dla układów równań - trudniejsze przypadki ---" << std::endl;
+
+    // Test 1 - zero na przekątnej, trzeba zamienić wiersze
+    vector<vector<double>> a1 = {{0, 1}, {1, 1}};
+    vector<double> b1 = {3, 5};
+    testRunner.runTest("solveLUDecomp - zero na przekątnej", sameVector(solveLUDecomp(2, a1, b1), {2, 3}));
+    testRunner.runTest("gaussElimination - zero na przekątnej", sameVector(gaussElimination(2, a1, b1), {2, 3}));
+
+    // Test 2 - współczynniki w wierszu sumują się do zera
+    vector<vector<double>> a2 = {{1, -1}, {1, 1}};
+    vector<double> b2 = {2, 4};
+    testRunner.runTest("solveLUDecomp - wiersz o sumie zero", sameVector(solveLUDecomp(2, a2, b2), {3, 1}));
+    testRunner.runTest("gaussElimination - wiersz o sumie zero", sameVector(gaussElimination(2, a2, b2), {3, 1}));
+
+    // Test 3 - zero na przekątnej pojawia się dopiero w trakcie eliminacji
+    vector<vector<double>> a3 = {{1, 1, 1}, {1, 1, 2}, {1, 2, 1}};
+    vector<double> b3 = {6, 9, 8};
+    testRunner.runTest("solveLUDecomp - zero w trakcie eliminacji", sameVector(solveLUDecomp(3, a3, b3), {1, 2, 3}));
+    testRunner.runTest("gaussElimination - zero w trakcie eliminacji", sameVector(gaussElimination(3, a3, b3), {1, 2, 3}));
+
+    // Test 4 - bardzo małe współczynniki
+    vector<vector<double>> a4 = {{1e-5, 2e-5}, {2e-5, 1e-5}};
+    vector<double> b4 = {3e-5, 3e-5};
+    testRunner.runTest("gaussElimination - małe współczynniki", sameVector(gaussElimination(2, a4, b4), {1, 1}));
+
+    // Test 5 - macierz osobliwa
+    vector<vector<double>> a5 = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};
+    vector<double> b5 = {1, 2, 3};
+    testRunner.runTest("solveLUDecomp - macierz osobliwa", sameVector(solveLUDecomp(3, a5, b5), {0, 0, 0}));
+    testRunner.runTest("gaussElimination - macierz osobliwa", sameVector(gaussElimination(3, a5, b5), {0, 0, 0}));
+}
+
+void testCalkowanieGranice() {
+    std::cout << "\n--- Testy dla całkowania - różne granice ---" << std::endl;
+
+    Node* factors = nullptr;
+    addNode(factors, 0.0f);
+    addNode(factors, 1.0f); // f(x) = x
+    testRunner.runTest("metodaTrapezów - x od 0 do 1", abs(metodaTrapezów(factors, 0, 1, 1, 2)[0] - 0.5) < 0.001);
+    testRunner.runTest("metodaProstokątów - x od 0 do 2", abs(metodaProstokątów(factors, 0, 2, 1, 10000)[0] - 2.0) < 0.001);
+    testRunner.runTest("kwadraturaGaussa2 - odwrócone granice",
+                      abs(kwadraturaGaussa2(4, 1, 0, test_function_x2) + 1.0/3.0) < 0.001);
+    while (factors != nullptr) { Node* temp = factors; factors = factors->next; delete temp; }
+}
+
+void testAproksymacjaFunkcji() {
+    std::cout << "\n--- Test całej aproksymacji ---" << std::endl;
+
+    // aproksymacja x^2 wielomianem stopnia 2 powinna oddać dokładnie x^2
+    vector<vector<double>> A(3);
+    vector<double> B(3);
+    createSystemOfEquations(A, B, 3, -1.0, 2.0, test_function_x2);
+    testRunner.runTest("aproksymacja - x^2 wielomianem stopnia 2", sameVector(aproksymacja(3, A, B), {0, 0, 1}));
+}
 
 int main() {
+#ifdef _WIN32
+    system("chcp 65001 > nul"); // polskie znaki w konsoli Windowsa
+#endif
+
     std::cout << "=== URUCHAMIANIE TESTÓW BIBLIOTEKI ===" << std::endl;
 
     testAddNode();
@@ -935,9 +1056,14 @@ int main() {
     testMetodaPunktuSrodkowegoBledne();
     testMetodaRungegoKutty();
     testMetodaBisekcji();
+    testMetodaBisekcjiBledne();
+    testNewtonISieczne();
+    testUkladyRownanTrudne();
+    testCalkowanieGranice();
+    testAproksymacjaFunkcji();
 
     //podsumowanie
     testRunner.printSummary();
 
-    return 0;
+    return testRunner.allPassed() ? 0 : 1;
 }

@@ -1,4 +1,5 @@
 #include "library.h"
+#include <cstdlib>
 #include <iostream>
 
 
@@ -12,6 +13,10 @@ double long accurateFun(double t) {
 }
 
 int main() {
+#ifdef _WIN32
+    system("chcp 65001 > nul"); // polskie znaki w konsoli Windowsa
+#endif
+
     std::cout<<"Przykład 2"<<std::endl;
     hello();
     double T0 = 2367.0;
@@ -20,8 +25,6 @@ int main() {
     double cooling_time = 2367.0; //seconds
     double starting_time = 0.0;
     int n = 10000;
-    std::vector<double> x(n);
-    std::vector<double> y(n);
 
     std::cout<<"\n1. Metoda Heuna"<<std::endl;
     metodaHeuna(n, starting_time, cooling_time, T0, a, b, fun, accurateFun);
